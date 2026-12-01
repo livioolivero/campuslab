@@ -11,8 +11,8 @@ var UF = APP.aree = { sic: "Sicurezza", com: "Comunicazione", dir: "Diritti e la
 var CHIAVE = "apprendistatoCL-v1";
 var salvataggioOk = true;
 try { localStorage.setItem("apprendistatoCL-prova", "1"); localStorage.removeItem("apprendistatoCL-prova"); } catch (e) { salvataggioOk = false; }
-var S = { nome: "", lez: "", att: {} };
-try { var grezzo = localStorage.getItem(CHIAVE); if (grezzo) { var letto = JSON.parse(grezzo); if (letto && typeof letto === "object") { S.nome = letto.nome || ""; S.lez = letto.lez || ""; S.att = letto.att || {}; } } } catch (e) {}
+var S = { nome: "", lavoro: "", lez: "", att: {} };
+try { var grezzo = localStorage.getItem(CHIAVE); if (grezzo) { var letto = JSON.parse(grezzo); if (letto && typeof letto === "object") { S.nome = letto.nome || ""; S.lavoro = letto.lavoro || ""; S.lez = letto.lez || ""; S.att = letto.att || {}; } } } catch (e) {}
 function salva() { try { localStorage.setItem(CHIAVE, JSON.stringify(S)); } catch (e) {} }
 function st(id) { return S.att[id] || (S.att[id] = { passo: 0, fatto: false, punti: {}, note: {} }); }
 function totale(id) { var s = S.att[id], p = 0, m = 0; if (s) for (var k in s.punti) { p += s.punti[k].p; m += s.punti[k].m; } return { p: p, m: m }; }
@@ -421,7 +421,10 @@ PASSI.ia = function (p, box, ctx) {
   function agg() { richiesta.textContent = testo(); }
   (p.campi || []).forEach(function (c) {
     if (c.da && !ctx.nota("c_" + c.id) && ctx.grezza(c.da)) ctx.setNota("c_" + c.id, ctx.grezza(c.da).replace(/\s*\n\s*/g, " "));
+    var suLavoro = c.id === "lavoro" || c.id === "settore";
+    if (suLavoro && !ctx.nota("c_" + c.id) && S.lavoro) ctx.setNota("c_" + c.id, S.lavoro);
     var t = campoTesto(ctx, "c_" + c.id, c.l, c.ph, c.righe || 0, agg); campi[c.id] = t.campo; box.append(t.nodo);
+    if (c.id === "lavoro") t.campo.addEventListener("input", function () { S.lavoro = t.campo.value.trim(); salva(); });
   });
   agg();
   var avviso = h("p", { class: "sotto", hidden: true });
@@ -496,7 +499,7 @@ function giaUsato() {
   var b = h("button", { type: "button", class: "btn piccolo" }, "Non sono io: ricomincia da zero");
   b.onclick = function () { conf.hidden = false; b.hidden = true; };
   no.onclick = function () { conf.hidden = true; b.hidden = false; };
-  si.onclick = function () { S = { nome: "", lez: "", att: {} }; salva(); vai(""); disegna(); };
+  si.onclick = function () { S = { nome: "", lavoro: "", lez: "", att: {} }; salva(); vai(""); disegna(); };
   return h("div", { class: "esito" }, h("b", null, "Su questo browser c'è già un lavoro in corso" + (S.nome ? " di " + S.nome : "") + ": " + iniziate + (iniziate === 1 ? " attività iniziata." : " attività iniziate.")), "Se è tuo, continua pure. Se il telefono o il computer prima l'ha usato qualcun altro, ricomincia da zero.", h("div", { class: "pila" }, b, conf));
 }
 
@@ -510,11 +513,13 @@ function vistaHome() {
   var id = "nome";
   var inp = h("input", { id: id, type: "text", placeholder: "Nome o soprannome", autocomplete: "off", maxlength: "30" });
   inp.value = S.nome; inp.addEventListener("input", function () { S.nome = inp.value; salva(); });
+  var lav = h("input", { id: "lavoro", type: "text", placeholder: "es. aiuto cuoco, magazziniere, commessa", autocomplete: "off", maxlength: "60" });
+  lav.value = S.lavoro; lav.addEventListener("input", function () { S.lavoro = lav.value.trim(); salva(); });
   monta(
     h("div", { class: "banda casa" }, h("h1", null, "Recuperi apprendistato"), h("p", null, "Modulo 1 · Sicurezza, organizzazione e qualità. Quattro ore di sfide con il tuo telefono e con l'intelligenza artificiale.")),
     h("div", { class: "scheda entra" }, codiceQR("qr-piccolo", 4), h("div", { class: "pila" }, h("h3", null, "Entra con il telefono"), h("p", { class: "sotto" }, "Inquadra il codice con la fotocamera, oppure scrivi:"), h("p", { class: "link-breve" }, APP.link.replace(/^https:\/\//, "").replace(/\/$/, "")))),
     giaUsato(),
-    h("div", { class: "scheda" }, h("label", { for: id }, "Come ti chiami?"), inp, h("p", { class: "sotto" }, "Resta solo su questo telefono, come tutte le tue risposte.")),
+    h("div", { class: "scheda" }, h("label", { for: id }, "Come ti chiami?"), inp, h("label", { for: "lavoro" }, "Che lavoro fai?"), lav, h("p", { class: "sotto" }, "Il lavoro serve a preparare le richieste all'IA: lo trovi già scritto nelle attività, senza riscriverlo ogni volta. Non mettere il nome dell'azienda. Nome e lavoro restano solo su questo telefono, come tutte le tue risposte.")),
     h("h2", null, "Scegli la tua lezione"),
     h("div", { class: "pila" }, APP.lezioni.map(function (l) {
       var fatte = l.percorso.filter(function (x) { return S.att[x] && S.att[x].fatto; }).length, tot = l.percorso.filter(function (x) { return x !== "PAUSA"; }).length;
@@ -687,7 +692,7 @@ function vistaTessera() {
   var si = h("button", { type: "button", class: "btn piccolo" }, "Sì, cancella"); var no = h("button", { type: "button", class: "btn piccolo" }, "No");
   conferma.append(h("div", { class: "riga" }, si, no));
   azzera.onclick = function () { conferma.hidden = false; }; no.onclick = function () { conferma.hidden = true; };
-  si.onclick = function () { S = { nome: "", lez: "", att: {} }; salva(); vai(""); disegna(); };
+  si.onclick = function () { S = { nome: "", lavoro: "", lez: "", att: {} }; salva(); vai(""); disegna(); };
   var totMin = 0; fatte.forEach(function (r) { totMin += minuti(r.s) || 0; });
   monta(
     h("div", { class: "riga" }, h("a", { class: "btn piccolo", href: "#" + (lez ? lez.id : "") }, "← Indietro")),
